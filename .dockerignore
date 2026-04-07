@@ -1,0 +1,25 @@
+# ── .dockerignore — keep the Docker build context lean ────────────────────────
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local dev files
+run_app.bat
+run_app.py
+
+# Excel source files (not needed at runtime — data/ CSVs/JSON are used instead)
+*.xlsx
+
+# Git
+.git/
+.gitignore
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Any local env or secrets
+.env
+*.env
