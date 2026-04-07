@@ -180,7 +180,7 @@ POT_HIGH = 9_000.0
 def _init():
     if "initialized" not in st.session_state:
         st.session_state.initialized = True
-        st.session_state.structure   = "top3"
+        st.session_state.structure   = "top5"
         st.session_state.est_pot     = POT_BASE
         st.session_state.my_budget   = 500.0
         st.session_state.my_spent    = 0.0
@@ -362,19 +362,20 @@ def comparable_players(player: dict, structure: str, live_pot: float, n: int = 3
 
 
 def payout_structure_note(player: dict, live_pot: float) -> str:
-    """Which payout structure benefits this player most?"""
-    fv3  = fv(player, "top3",  live_pot)
-    fv5  = fv(player, "top5",  live_pot)
-    fv10 = fv(player, "top10", live_pot)
-    ref  = max(fv3, 0.01)
-    spread_pct = (max(fv3, fv5, fv10) - min(fv3, fv5, fv10)) / ref * 100
-    if spread_pct < 8:
-        return "Neutral across structures"
-    if fv10 >= fv5 and fv10 >= fv3:
-        return f"Broad payouts help — top-10 adds ${fv10 - fv3:.0f} vs top-3"
-    if fv3 >= fv5 and fv3 >= fv10:
-        return f"Top-heavy payouts best — wins/places matter most"
-    return f"Mid-range structure (top-5) is sweet spot"
+    """Compare player's FV under official vs reference structures."""
+    fv_off = fv(player, "top5",  live_pot)   # official
+    fv_old = fv(player, "top3",  live_pot)   # reference: old top-3
+    fv10   = fv(player, "top10", live_pot)   # reference: top-10
+    ref    = max(fv_off, 0.01)
+    vs_old = fv_off - fv_old
+    spread_pct = (max(fv_off, fv_old, fv10) - min(fv_off, fv_old, fv10)) / ref * 100
+    if spread_pct < 6:
+        return "Neutral — similar value across all structures"
+    if vs_old > 5:
+        return f"Official structure adds ${vs_old:.0f} vs old top-3 (4th/5th payouts help)"
+    if vs_old < -5:
+        return f"Old top-3 was worth ${-vs_old:.0f} more (50% 1st vs 55%)"
+    return "Roughly neutral vs old top-3"
 
 
 def caution_flags(player: dict, structure: str, live_pot: float) -> list:
@@ -597,11 +598,14 @@ with st.sidebar:
     st.subheader("Payout Structure")
     structure = st.radio(
         "Select structure",
-        options=["top3", "top5", "top10"],
-        format_func={"top3": "Top-3 (current: 55/20/10)",
-                     "top5": "Top-5 (40/20/12/8/5)",
-                     "top10": "Top-10 (30/15/10/8/6…)"}.get,
-        index=["top3", "top5", "top10"].index(st.session_state.structure),
+        options=["top5", "top3", "top10"],
+        format_func={
+            "top5":  "✅ Official (50/20/12/7/4 + Thu/Fri high + amateur)",
+            "top3":  "Ref: old top-3 (55/20/10)",
+            "top10": "Ref: top-10 (30/15/10/8/6…)",
+        }.get,
+        index=["top5", "top3", "top10"].index(
+            st.session_state.structure if st.session_state.structure in ["top5","top3","top10"] else "top5"),
         key="structure_radio",
     )
     st.session_state.structure = structure

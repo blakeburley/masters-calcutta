@@ -48,22 +48,25 @@ np.random.seed(42)
 # All fractions must sum to 1.0 exactly.
 
 PAYOUT_STRUCTURES: dict[str, dict] = {
+    # ── OFFICIAL 2026 structure ────────────────────────────────────────────
+    # 1st=50  2nd=20  3rd=12  4th=7  5th=4
+    # Thu high=2  Fri high=2  Low amateur=3
+    # No round-low prizes; amateur pool reduced to 3%
+    "top5": {
+        "label":     "Official (50/20/12/7/4 + Thu/Fri high + amateur)",
+        "positions": {"1st": 0.50, "2nd": 0.20, "3rd": 0.12, "4th": 0.07, "5th": 0.04},
+        "props":     {"thu_high": 0.02, "fri_high": 0.02, "amateur": 0.03},
+    },
+    # ── Reference structures (comparison only) ────────────────────────────
     "top3": {
-        "label":     "Top-3 (current: 55/20/10 + props)",
+        "label":     "Ref: old top-3 (55/20/10 + props)",
         "positions": {"1st": 0.55, "2nd": 0.20, "3rd": 0.10},
         "props":     {"thu_low": 0.03, "thu_high": 0.02,
                       "fri_low": 0.03, "fri_high": 0.02,
                       "amateur": 0.05},
     },
-    "top5": {
-        "label":     "Top-5 (hypothetical: 40/20/12/8/5 + props)",
-        "positions": {"1st": 0.40, "2nd": 0.20, "3rd": 0.12, "4th": 0.08, "5th": 0.05},
-        "props":     {"thu_low": 0.03, "thu_high": 0.02,
-                      "fri_low": 0.03, "fri_high": 0.02,
-                      "amateur": 0.05},
-    },
     "top10": {
-        "label":     "Top-10 (hypothetical: 30/15/10/8/6/5/4/3/2/2 + props)",
+        "label":     "Ref: top-10 (30/15/10/8/6/5/4/3/2/2 + props)",
         "positions": {"1st": 0.30, "2nd": 0.15, "3rd": 0.10, "4th": 0.08, "5th": 0.06,
                       "6th": 0.05, "7th": 0.04, "8th": 0.03, "9th": 0.02, "10th": 0.02},
         "props":     {"thu_low": 0.03, "thu_high": 0.02,
@@ -447,8 +450,8 @@ def main(est_pot: float = EST_POT) -> pd.DataFrame:
         df[f"ev_{sname}"]     = ev
         df[f"fv_{sname}"]     = ev * est_pot
 
-    ev_check = df["ev_top3"].sum()
-    print(f"  EV sum check (top3): {ev_check*100:.2f}% (should be 100%)")
+    ev_check = df["ev_top5"].sum()
+    print(f"  EV sum check (official/top5): {ev_check*100:.2f}% (should be 100%)")
 
     # ── Course form score (0–10 normalised) ──────────────────────────────
     # avg_masters_pos already in field_2026.csv; lower = better
@@ -564,6 +567,7 @@ def main(est_pot: float = EST_POT) -> pd.DataFrame:
         if apct >= 0.80 and fv >= 50:
             notes.append("⚠️ late-order overpay risk — stay disciplined")
 
+        fv = row["fv_top5"]
         if fv < MIN_BID:
             notes.append("❌ FV below $20 floor — PASS at opening bid")
         elif fv < 30:
@@ -582,12 +586,12 @@ def main(est_pot: float = EST_POT) -> pd.DataFrame:
     df["auction_note"] = df.apply(auction_note, axis=1)
 
     # ── Price per 1% win probability (for fair-value comparisons) ─────────
-    df["fv_per_pct_win"] = df["fv_top3"] / (df["p_win"] * 100).clip(lower=0.01)
+    df["fv_per_pct_win"] = df["fv_top5"] / (df["p_win"] * 100).clip(lower=0.01)
 
     # ── Print summary table ───────────────────────────────────────────────
     print()
     print("─" * 130)
-    print("2026 PRICING MODEL  —  TOP-3 PAYOUT STRUCTURE  (3-tier bids)")
+    print("2026 PRICING MODEL  —  OFFICIAL PAYOUT STRUCTURE: 50/20/12/7/4 + Thu/Fri high + amateur  (3-tier bids)")
     print(f"Estimated pot: ${est_pot:,.0f}")
     print("─" * 130)
     print(f"{'#':>3} {'Player':<27} {'Ord':>4} {'Odds':>7} {'ImpP%':>6} "
@@ -596,40 +600,40 @@ def main(est_pot: float = EST_POT) -> pd.DataFrame:
     print("─" * 130)
 
     for rank_i, (_, row) in enumerate(
-            df.sort_values("fv_top3", ascending=False).iterrows(), 1):
+            df.sort_values("fv_top5", ascending=False).iterrows(), 1):
         am_flag = " (A)" if row["amateur"] else ""
         print(f"{rank_i:>3} {row['player_name']+am_flag:<27} "
               f"{row['auction_order']:>4} "
               f"{row['odds_raw']:>7} "
               f"{row['p_win']*100:>5.1f}% "
-              f"${row['fv_top3']:>6.0f} "
-              f"${row['fv_main_top3']:>7.0f} "
-              f"${row['fv_side_top3']:>7.0f} "
-              f"${row['cons_bid_top3']:>7} "
-              f"${row['std_bid_top3']:>6} "
-              f"${row['agg_bid_top3']:>6} "
+              f"${row['fv_top5']:>6.0f} "
+              f"${row['fv_main_top5']:>7.0f} "
+              f"${row['fv_side_top5']:>7.0f} "
+              f"${row['cons_bid_top5']:>7} "
+              f"${row['std_bid_top5']:>6} "
+              f"${row['agg_bid_top5']:>6} "
               f"{row['bid_tier']:<8} "
-              f"{row['rec_top3']:<18}")
+              f"{row['rec_top5']:<18}")
 
     # ── Alphabetical bias highlights ──────────────────────────────────────
     print("\n── EARLY ORDER OPPORTUNITIES (auction orders 1–20) ──")
-    early = df[df["auction_order"] <= 20].sort_values("fv_top3", ascending=False)
+    early = df[df["auction_order"] <= 20].sort_values("fv_top5", ascending=False)
     for _, r in early.iterrows():
-        if r["fv_top3"] < 20: continue
+        if r["fv_top5"] < 20: continue
         am = " (A)" if r["amateur"] else ""
         print(f"  #{r['auction_order']:>2} {r['player_name']+am:<26}  "
-              f"odds={r['odds_raw']}  fv=${r['fv_top3']:.0f}  "
-              f"cons=${r['cons_bid_top3']}  std=${r['std_bid_top3']}  agg=${r['agg_bid_top3']}  "
-              f"{r['rec_top3']}")
+              f"odds={r['odds_raw']}  fv=${r['fv_top5']:.0f}  "
+              f"cons=${r['cons_bid_top5']}  std=${r['std_bid_top5']}  agg=${r['agg_bid_top5']}  "
+              f"{r['rec_top5']}")
 
     print("\n── LATE ORDER CAUTION (auction orders 75+) ──")
-    late = df[df["auction_order"] >= 75].sort_values("fv_top3", ascending=False)
+    late = df[df["auction_order"] >= 75].sort_values("fv_top5", ascending=False)
     for _, r in late.iterrows():
-        if r["fv_top3"] < 40: continue
+        if r["fv_top5"] < 40: continue
         print(f"  #{r['auction_order']:>2} {r['player_name']:<26}  "
-              f"odds={r['odds_raw']}  fv=${r['fv_top3']:.0f}  "
-              f"cons=${r['cons_bid_top3']}  std=${r['std_bid_top3']}  agg=${r['agg_bid_top3']}  "
-              f"{r['rec_top3']}")
+              f"odds={r['odds_raw']}  fv=${r['fv_top5']:.0f}  "
+              f"cons=${r['cons_bid_top5']}  std=${r['std_bid_top5']}  agg=${r['agg_bid_top5']}  "
+              f"{r['rec_top5']}")
 
     print("\n── ABERG DEEP DIVE (auction order #1, elite odds) ──")
     ab = df[df["last_name"] == "Aberg"].iloc[0]
@@ -646,12 +650,12 @@ def main(est_pot: float = EST_POT) -> pd.DataFrame:
 
     # ── Dynamic field value helper ────────────────────────────────────────
     print("\n── FIELD VALUE ESTIMATES (if N weakest players go to Field) ──")
-    print(f"  {'N in Field':>10}  {'Sum FV (top3)':>14}  {'ConsMaxBid':>11}  {'AggMaxBid':>10}")
-    print("  " + "-" * 52)
-    df_by_fv = df.sort_values("fv_top3")
+    print(f"  {'N in Field':>10}  {'Sum FV (official)':>18}  {'ConsMaxBid':>11}  {'AggMaxBid':>10}")
+    print("  " + "-" * 56)
+    df_by_fv = df.sort_values("fv_top5")
     for n_field in [5, 10, 15, 20, 25]:
         bottom = df_by_fv.head(n_field)
-        sfv = bottom["fv_top3"].sum()
+        sfv = bottom["fv_top5"].sum()
         print(f"  {n_field:>10}  ${sfv:>13.0f}  "
               f"${round_to_increment(sfv * 0.85):>10}  "
               f"${round_to_increment(sfv):>9}")

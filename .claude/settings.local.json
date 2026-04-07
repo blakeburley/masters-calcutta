@@ -42,7 +42,8 @@
       "Bash(cmd.exe /c \"type C:\\\\ClaudeApps\\\\masters.bat\")",
       "Bash(mkdir -p /mnt/c/ClaudeApps)",
       "Bash(cp /tmp/masters.bat /mnt/c/ClaudeApps/masters.bat)",
-      "Read(//mnt/c/ClaudeApps/**)"
+      "Read(//mnt/c/ClaudeApps/**)",
+      "Bash(\"C:\\\\Users\\\\blake\\\\OneDrive\\\\Documents\\\\Claude\\\\Claude Code\\\\Masters:*)"
     ]
   }
 }
