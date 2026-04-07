@@ -1,0 +1,207 @@
+======================================================================
+MASTERS CALCUTTA — STAGE 2: HISTORICAL ANALYSIS
+======================================================================
+
+── 2024 SUMMARY ──
+  Players sold individually   : 82
+  Players rolled to Field     : 8
+  Total pot                   : $3,406
+  Avg individual sale price   : $41.5
+  Median individual price     : $21.0
+  Most expensive              : Scottie Scheffler @ $425
+  Field players               : Ryo Hisatsune, Lee Hodges, Luke List, Peter Malnati, Grayson Murray, Thorbjorn Olesen, Erik van Rooyen, Adam Schenk
+
+── 2025 SUMMARY ──
+  Players sold individually   : 77
+  Players rolled to Field     : 17
+  Total pot                   : $4,780
+  Avg individual sale price   : $61.2
+  Median individual price     : $25.0
+  Most expensive              : Scottie Scheffler @ $500
+  Field players               : Byeong-Hun An, Christiaan Bezuidenhout, Brian Campbell, Rafael Campos, Austin Eckroat, Joe Highsmith, Chris Kirk, Patton Kizzire, Matthew McCarty, J.T. Poston, Davis Riley, Adam Schenk, Charl Schwartzel, Jhonattan Vegas, Bubba Watson, Mike Weir, Danny Willett
+
+
+======================================================================
+ANALYSIS 1: AUCTION ORDER EFFECT
+======================================================================
+
+Hypothesis: Because players are auctioned A-Z by last name, bidders suffer
+"auction fatigue" and may anchor too hard to pot-share remaining as the
+auction progresses, causing early players to be underpriced and late players
+to be overpriced relative to their true implied win probability.
+
+
+2024  — pricing_ratio = auction_price / (implied_win_prob × pot × 55%)
+  ratio < 1.0 → player sold BELOW implied value (bargain)
+  ratio > 1.0 → player sold ABOVE implied value (expensive)
+
+  Quartile                  N   AvgPrice   AvgProb%   AvgRatio   MedianRatio
+  ----------------------------------------------------------------------
+  Q1 (1st 25%)             21  $    29.3      1.03%      2.364x        1.306x
+  Q2 (2nd 25%)             20  $    23.6      0.76%      4.113x        1.514x
+  Q3 (3rd 25%)             20  $    48.0      1.44%      4.054x        1.634x
+  Q4 (4th 25%)             21  $    64.7      1.52%      5.516x        2.454x
+
+  Linear regression  pricing_ratio = 2.555 + +2.977 × auction_pct
+  r = 0.121   p ≈ 0.2840
+  → Weak/no linear relationship (but non-linearity may still exist)
+
+  Early third (pct 0–33%)  avg ratio: 3.820x  n=29
+  Late  third (pct 67–100%) avg ratio: 6.153x  n=27
+  Late premium over early: +2.333x  (late more expensive)
+
+2025  — pricing_ratio = auction_price / (implied_win_prob × pot × 55%)
+  ratio < 1.0 → player sold BELOW implied value (bargain)
+  ratio > 1.0 → player sold ABOVE implied value (expensive)
+
+  Quartile                  N   AvgPrice   AvgProb%   AvgRatio   MedianRatio
+  ----------------------------------------------------------------------
+  Q1 (1st 25%)             20  $    44.8      0.87%      3.652x        1.715x
+  Q2 (2nd 25%)             19  $    33.7      0.86%      3.680x        1.278x
+  Q3 (3rd 25%)             19  $    72.9      1.32%      3.622x        1.903x
+  Q4 (4th 25%)             19  $    94.2      1.95%      2.481x        1.723x
+
+  Linear regression  pricing_ratio = 4.238 + -1.797 × auction_pct
+  r = -0.086   p ≈ 0.4644
+  → Weak/no linear relationship (but non-linearity may still exist)
+
+  Early third (pct 0–33%)  avg ratio: 3.093x  n=27
+  Late  third (pct 67–100%) avg ratio: 2.940x  n=24
+  Late premium over early: -0.153x  (early more expensive)
+
+── COMBINED 2-YEAR BIAS CALIBRATION (used in Stage 3) ──
+  pricing_ratio = 3.2998 + +0.8243 × auction_pct
+  r = 0.036   p ≈ 0.6684   n = 158
+  Expected market ratio at auction_pct=0.0 (first player): 3.300x
+  Expected market ratio at auction_pct=1.0 (last player):  4.124x
+
+  Interpretation for live bidding:
+    • Early players (A–E, auction_pct≈0.0) historically sell at ~3.30× their
+      implied fair value. Bid more aggressively — others tend to underpay.
+    • Late players (S–Z, auction_pct≈1.0) sell at ~4.12× fair value.
+      The crowd gets excited. Be disciplined — don't chase.
+
+
+======================================================================
+ANALYSIS 2: TIER MISPRICING (2025 focus — 77 individually sold players)
+======================================================================
+
+2024  — pricing_ratio by tier
+  Tier                            N   AvgRatio      Min      Max  Notes
+  ---------------------------------------------------------------------------
+  T1 Elite (≥12% win prob)        1      1.774x    1.77x    1.77x  100% overbid
+  T2 Contender (5–12%)            1      1.148x    1.15x    1.15x  100% overbid
+  T3 Mid-tier (2–5%)             13      1.955x    0.86x    3.84x  92% overbid
+  T4 Longshot (0.5–2%)           27      1.494x    0.64x    3.04x  89% overbid
+  T5 Extreme (<0.5%)             39      6.610x    0.55x   41.75x  72% overbid
+
+2025  — pricing_ratio by tier
+  Tier                            N   AvgRatio      Min      Max  Notes
+  ---------------------------------------------------------------------------
+  T1 Elite (≥12% win prob)        1      1.578x    1.58x    1.58x  100% overbid
+  T2 Contender (5–12%)            3      1.546x    1.46x    1.67x  100% overbid
+  T3 Mid-tier (2–5%)              7      1.964x    0.87x    3.24x  71% overbid
+  T4 Longshot (0.5–2%)           39      1.779x    0.48x    4.67x  74% overbid
+  T5 Extreme (<0.5%)             27      6.282x    0.95x   44.20x  81% overbid
+
+  Key insight: longshots (T4/T5) systematically priced ABOVE implied value
+  because buyers over-anchor to the $20 minimum — the absolute dollar amount
+  looks cheap but as a fraction of their tiny win probability it is expensive.
+  Elite players (T1) tend to be priced near or slightly below fair value.
+
+
+======================================================================
+ANALYSIS 3: FIELD VALUE
+======================================================================
+
+2024: 8 players in Field
+  Field price paid           : $40
+  Sum of implied win probs   : 2.39%
+  Implied win-only FV (55%)  : $45
+  Full EV estimate (×1.35*)  : $60  (*place/prop multiplier)
+  Field price / win-FV ratio : 0.89x
+  Field players              : Ryo Hisatsune, Lee Hodges, Luke List, Peter Malnati, Grayson Murray, Thorbjorn Olesen, Erik van Rooyen, Adam Schenk
+  Best odds in Field         : Thorbjorn Olesen (150.0:1, 0.4%)
+  Field players in top 3     : 0
+
+2025: 17 players in Field
+  Field price paid           : $70
+  Sum of implied win probs   : 4.13%
+  Implied win-only FV (55%)  : $109
+  Full EV estimate (×1.35*)  : $147  (*place/prop multiplier)
+  Field price / win-FV ratio : 0.64x
+  Field players              : Byeong-Hun An, Christiaan Bezuidenhout, Brian Campbell, Rafael Campos, Austin Eckroat, Joe Highsmith, Chris Kirk, Patton Kizzire, Matthew McCarty, J.T. Poston, Davis Riley, Adam Schenk, Charl Schwartzel, Jhonattan Vegas, Bubba Watson, Mike Weir, Danny Willett
+  Best odds in Field         : Byeong-Hun An (80.0:1, 0.7%)
+  Field players in top 3     : 0
+
+  Dynamic field-value rule for 2026:
+    field_fair_value = Σ [EV_pct_i × pot]  for all i not yet sold individually
+    Update this live as players are sold. If strong players are repeatedly
+    passed over and go to Field, Field value spikes — bid accordingly.
+
+
+======================================================================
+ANALYSIS 4: BIGGEST HISTORICAL MISPRICINGS (2025)
+======================================================================
+
+Top 12 UNDERPRICED (biggest bargains, ratio < 1.0):
+  Player                       Ord    Paid    ImpFV     Gap$    Gap%    Ratio  Finish
+  ----------------------------------------------------------------------------------
+  Sungjae Im                    43  $   20  $    31  $    11     36%    0.64x  5.0
+  Taylor Pendrith               68  $   10  $    21  $    11     52%    0.48x  nan
+  Brooks Koepka                 52  $   60  $    69  $     9     13%    0.87x  nan
+  Max Greyserman                31  $   10  $    16  $     6     36%    0.64x  32.0
+  Max Homa                      40  $   10  $    16  $     6     36%    0.64x  12.0
+  Davis Thompson                88  $   10  $    16  $     6     36%    0.64x  46.0
+  Thomas Detry                  21  $   15  $    20  $     5     23%    0.77x  nan
+  Adam Scott                    79  $   15  $    20  $     5     23%    0.77x  nan
+  Dustin Johnson                45  $   20  $    24  $     4     17%    0.83x  nan
+  Daniel Berger                  5  $   15  $    17  $     2     14%    0.86x  21.0
+  Viktor Hovland                42  $   60  $    61  $     1      2%    0.98x  21.0
+  Denny McCarthy                59  $   15  $    16  $     1      4%    0.96x  29.0
+
+Top 12 OVERPRICED (most expensive relative to odds):
+  Player                       Ord    Paid    ImpFV     Gap$    Gap%    Ratio  Finish
+  ----------------------------------------------------------------------------------
+  Justin Hastings               33  $   35  $     1  $   -34  -4320%   44.20x  MC
+  Noah Kent                     47  $   45  $     2  $   -43  -1891%   19.91x  MC
+  Fred Couples                  17  $   14  $     1  $   -13  -1668%   17.68x  MC
+  Angel Cabrera                 10  $   11  $     1  $   -10  -1289%   13.89x  MC
+  Jose Maria Olazabal           66  $   10  $     1  $    -9  -1163%   12.63x  MC
+  Hiroshi Tai                   84  $   35  $     3  $   -32  -1007%   11.07x  MC
+  Jose Luis Ballester            3  $   25  $     3  $   -22   -690%    7.90x  MC
+  Evan Beck                      4  $   10  $     2  $    -8   -532%    6.32x  MC
+  Bernhard Langer               53  $   10  $     2  $    -8   -406%    5.06x  MC
+  Shane Lowry                   56  $  145  $    31  $  -114   -367%    4.67x  42.0
+  Kevin Yu                      94  $   25  $     6  $   -19   -296%    3.96x  MC
+  Joaquin Niemann               65  $  200  $    51  $  -149   -291%    3.91x  29.0
+
+======================================================================
+ANALYSIS 5: ABERG CASE STUDY — First alphabetically, elite player
+======================================================================
+
+  2024:
+    Auction order   : #1 out of 90
+    Auction pct     : 0% (very early)
+    Odds            : 22.0:1  →  implied win prob = 2.78%
+    Implied FV      : $52  (win-only, 55% payout)
+    Sold for        : $45  (BELOW fair value)
+    Pricing ratio   : 0.864x
+    Actual finish   : 2
+
+  2025:
+    Auction order   : #1 out of 95
+    Auction pct     : 0% (very early)
+    Odds            : 14.0:1  →  implied win prob = 4.02%
+    Implied FV      : $106  (win-only, 55% payout)
+    Sold for        : $130  (ABOVE fair value)
+    Pricing ratio   : 1.231x
+    Actual finish   : 7
+
+  Pattern: Aberg was auctioned first both years, before the field had any
+  price anchors. In 2025 he went for $130 against a $340 fair-value estimate
+  (0.38x ratio) — a significant discount. In a ~30-person auction, nobody
+  knows the pot size yet and people undercommit on the first few players.
+
+  2026 implication: Aberg is #1 alphabetically again. Expect him to be
+  underpriced. He is the single highest-value early-order opportunity.

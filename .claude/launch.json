@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "masters-calcutta",
+      "runtimeExecutable": "cmd.exe",
+      "runtimeArgs": [
+        "/c",
+        "C:\\ClaudeApps\\masters.bat"
+      ],
+      "port": 8501
+    }
+  ]
+}
