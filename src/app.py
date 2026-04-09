@@ -27,6 +27,17 @@ import streamlit as st
 
 sys.path.insert(0, r"C:\Users\blake\AppData\Roaming\Python\Python314\site-packages")
 
+# ── Post-Mortem module (lazy import — only used in tab_pm) ─────────────────────
+try:
+    from post_mortem import (
+        build_merged_df, get_team_summary, get_steals, get_overpays,
+        get_chad_picks, get_pain_index, get_clown_market, get_model_report_card,
+        POT as PM_POT, FIELD_LOT_PRICE as PM_FIELD_LOT,
+    )
+    _PM_AVAILABLE = True
+except ImportError:
+    _PM_AVAILABLE = False
+
 # ── Paths ──────────────────────────────────────────────────────────────────────
 ROOT        = Path(__file__).resolve().parent.parent
 MODEL_PATH  = ROOT / "data" / "pricing_2026.json"
@@ -743,11 +754,12 @@ st.divider()
 # ─────────────────────────────────────────────────────────────────────────────
 # TABS
 # ─────────────────────────────────────────────────────────────────────────────
-tab_live, tab_table, tab_field, tab_pot = st.tabs([
+tab_live, tab_table, tab_field, tab_pot, tab_pm = st.tabs([
     "🎯 Live Auction",
     "📋 All Players",
     "🏌️ Field Value",
     "📈 Pot Tracker",
+    "🏆 Post-Mortem",
 ])
 
 
@@ -1581,3 +1593,523 @@ Early in the auction the anchor gets 45–50% weight; late it gets 35%.
         if st.button("Apply manual override"):
             st.session_state.pot_override = float(manual_quick)
             st.rerun()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TAB 5 — 🏆 POST-MORTEM
+# ══════════════════════════════════════════════════════════════════════════════
+
+with tab_pm:
+
+    # ── version badge ────────────────────────────────────────────────────────
+    st.markdown(
+        '<div style="text-align:right; color:#666; font-size:0.75rem; margin-bottom:4px;">'
+        'Version 1.0 &nbsp;·&nbsp; 2026 Masters Calcutta &nbsp;·&nbsp; Pot: $7,045'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.header("🏆 Post-Mortem: 2026 Masters Calcutta")
+
+    if not _PM_AVAILABLE:
+        st.error("post_mortem.py not found. Make sure it lives in src/ alongside app.py.")
+        st.stop()
+
+    # ── load data (cached) ───────────────────────────────────────────────────
+    @st.cache_data(ttl=300, show_spinner="Loading post-mortem data…")
+    def _load_pm():
+        return build_merged_df()
+
+    try:
+        pm_df, pm_summary = _load_pm()
+    except Exception as exc:
+        st.error(f"Failed to load post-mortem data: {exc}")
+        st.stop()
+
+    has_results = pm_summary.get("has_any_results", False)
+
+    # ── view filter ──────────────────────────────────────────────────────────
+    pm_view = st.radio(
+        "View",
+        ["All Teams", "Team Chad Only", "My Picks vs Everyone"],
+        horizontal=True,
+        key="pm_view",
+    )
+
+    st.divider()
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # A — PLAYER RESULTS TABLE
+    # ══════════════════════════════════════════════════════════════════════════
+    st.subheader("A · Player Results Table")
+
+    def _render_player_table(df: pd.DataFrame, show_team: bool = True):
+        display_cols = {
+            "player_name":     "Player",
+            "team":            "Team",
+            "draft_price":     "Paid ($)",
+            "model_fv_scaled": "Model FV ($)",
+            "steal_tag":       "Value Tag",
+            "model_rec":       "Model Said",
+        }
+        if has_results:
+            display_cols["finish_pos"]   = "Finish"
+            display_cols["total_payout"] = "Payout ($)"
+            display_cols["profit"]       = "Profit ($)"
+            display_cols["roi_pct"]      = "ROI %"
+
+        cols = list(display_cols.keys())
+        if not show_team and "team" in cols:
+            cols.remove("team")
+            display_cols.pop("team")
+
+        tbl = df[cols].rename(columns=display_cols).copy()
+        for c in ["Paid ($)", "Model FV ($)"]:
+            if c in tbl.columns:
+                tbl[c] = tbl[c].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+        if "Finish" in tbl.columns:
+            tbl["Finish"] = tbl["Finish"].apply(lambda v: f"T{int(v)}" if pd.notna(v) else "MC/WD")
+        if "Payout ($)" in tbl.columns:
+            tbl["Payout ($)"] = tbl["Payout ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) and v > 0 else "–")
+        if "Profit ($)" in tbl.columns:
+            tbl["Profit ($)"] = tbl["Profit ($)"].apply(
+                lambda v: f"+${v:,.0f}" if pd.notna(v) and v > 0 else
+                          (f"(${abs(v):,.0f})" if pd.notna(v) and v < 0 else "–")
+            )
+        if "ROI %" in tbl.columns:
+            tbl["ROI %"] = tbl["ROI %"].apply(
+                lambda v: f"+{v:.0f}%" if pd.notna(v) and v > 0 else
+                          (f"{v:.0f}%" if pd.notna(v) else "–")
+            )
+        st.dataframe(tbl, hide_index=True, use_container_width=True)
+
+    if pm_view == "All Teams":
+        view_df = pm_df[~pm_df["is_field"]].sort_values(
+            ["team", "draft_price"], ascending=[True, False]
+        )
+        _render_player_table(view_df, show_team=True)
+    elif pm_view == "Team Chad Only":
+        view_df = pm_df[pm_df["team"] == "Chad"].sort_values("draft_price", ascending=False)
+        _render_player_table(view_df, show_team=False)
+    else:  # My Picks vs Everyone
+        chad_df = pm_df[pm_df["team"] == "Chad"].copy()
+        other_df = pm_df[(pm_df["team"] != "Chad") & ~pm_df["is_field"]].copy()
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown("**Team Chad**")
+            _render_player_table(chad_df.sort_values("draft_price", ascending=False), show_team=False)
+        with c2:
+            st.markdown("**Everyone Else**")
+            _render_player_table(other_df.sort_values("draft_price", ascending=False), show_team=True)
+
+    st.divider()
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # B — TEAM LEADERBOARD
+    # ══════════════════════════════════════════════════════════════════════════
+    st.subheader("B · Team Leaderboard")
+
+    team_sum = get_team_summary(pm_df)
+
+    if has_results:
+        team_sum_disp = team_sum.sort_values("Profit", ascending=False).reset_index(drop=True)
+        team_sum_disp.insert(0, "Rank", range(1, len(team_sum_disp) + 1))
+    else:
+        team_sum_disp = team_sum.sort_values("Avg_Edge", ascending=False).reset_index(drop=True)
+        st.info("Results not yet entered — sorted by avg model edge (best process first).")
+
+    # Friendly formatting
+    disp = team_sum_disp.copy()
+    disp["Spent"]   = disp["Spent"].apply(lambda v: f"${v:,.0f}")
+    if has_results:
+        disp["Payout"]  = disp["Payout"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+        disp["Profit"]  = disp["Profit"].apply(
+            lambda v: f"+${v:,.0f}" if pd.notna(v) and v > 0 else
+                      (f"(${abs(v):,.0f})" if pd.notna(v) and v < 0 else "–")
+        )
+        disp["ROI_pct"] = disp["ROI_pct"].apply(
+            lambda v: f"+{v:.0f}%" if pd.notna(v) and v > 0 else
+                      (f"{v:.0f}%" if pd.notna(v) else "–")
+        )
+    disp["Avg_Edge"] = disp["Avg_Edge"].apply(lambda v: f"{v:.1f}%" if pd.notna(v) else "–")
+
+    rename_map = {
+        "Team": "Team", "Spent": "Spent", "Payout": "Payout", "Profit": "Profit",
+        "ROI_pct": "ROI", "N_Players": "Players", "Avg_Edge": "Avg Edge %",
+        "Best_Pick": "Best Pick", "Worst_Pick": "Worst Pick",
+    }
+    if not has_results:
+        disp = disp.drop(columns=["Payout", "Profit", "ROI_pct"], errors="ignore")
+    st.dataframe(disp.rename(columns=rename_map), hide_index=True, use_container_width=True)
+
+    st.divider()
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # C — TEAM CHAD DEEP DIVE
+    # ══════════════════════════════════════════════════════════════════════════
+    st.subheader("C · Team Chad Deep Dive")
+
+    chad_picks = get_chad_picks(pm_df)
+    chad_spent = float(chad_picks["draft_price"].sum(skipna=True))
+    chad_payout = float(chad_picks["total_payout"].sum()) if has_results else 0.0
+    chad_profit = chad_payout - chad_spent if has_results else None
+
+    col_a, col_b, col_c, col_d = st.columns(4)
+    col_a.metric("Players Bought", len(chad_picks))
+    col_b.metric("Total Spent", f"${chad_spent:,.0f}")
+    col_b.caption(f"{chad_spent / PM_POT * 100:.1f}% of pot")
+    if has_results:
+        col_c.metric("Total Payout", f"${chad_payout:,.0f}")
+        col_d.metric("Profit / Loss",
+                     f"+${chad_profit:,.0f}" if chad_profit >= 0 else f"(${abs(chad_profit):,.0f})")
+    else:
+        col_c.metric("Avg Model Edge", f"{float(chad_picks['edge_pct'].mean(skipna=True)):.1f}%")
+        col_d.metric("Steals (< 80% FV)",
+                     int((chad_picks["steal_tag"] == "🟢 Steal").sum()))
+
+    st.markdown("#### Chad's Picks — Detailed")
+
+    # Build chad detail table
+    chad_detail = chad_picks.copy()
+    chad_detail["Model FV ($)"]  = chad_detail["model_fv_scaled"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+    chad_detail["Paid ($)"]      = chad_detail["draft_price"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+    chad_detail["Edge %"]        = chad_detail["edge_pct"].apply(lambda v: f"{v:+.1f}%" if pd.notna(v) else "–")
+    chad_detail["Model Said"]    = chad_detail["model_rec"]
+    chad_detail["Value"]         = chad_detail["steal_tag"]
+
+    if has_results:
+        chad_detail["Finish"]    = chad_detail["finish_pos"].apply(lambda v: f"T{int(v)}" if pd.notna(v) else "–")
+        chad_detail["Payout ($)"]= chad_detail["total_payout"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) and v > 0 else "–")
+        chad_detail["Profit ($)"]= chad_detail["profit"].apply(
+            lambda v: f"+${v:,.0f}" if pd.notna(v) and v > 0 else
+                      (f"(${abs(v):,.0f})" if pd.notna(v) and v < 0 else "–")
+        )
+        show_cols_chad = ["player_name", "Paid ($)", "Model FV ($)", "Edge %", "Value", "Model Said", "Finish", "Payout ($)", "Profit ($)"]
+    else:
+        show_cols_chad = ["player_name", "Paid ($)", "Model FV ($)", "Edge %", "Value", "Model Said"]
+
+    st.dataframe(
+        chad_detail[show_cols_chad].rename(columns={"player_name": "Player"})
+        .sort_values("Paid ($)", ascending=False),
+        hide_index=True, use_container_width=True
+    )
+
+    # Amateurs on Chad's roster
+    chad_amas = chad_picks[chad_picks["is_amateur"]]
+    if not chad_amas.empty:
+        st.caption(f"🎓 Amateurs on roster: {', '.join(chad_amas['player_name'].tolist())}")
+
+    st.divider()
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # D — FUN EXTRAS
+    # ══════════════════════════════════════════════════════════════════════════
+    st.subheader("D · Fun Extras")
+
+    # D1 — Steals & Overpays
+    with st.expander("🟢 Top Steals vs 🔴 Top Overpays", expanded=True):
+        steals_df  = get_steals(pm_df, n=8)
+        overpays_df = get_overpays(pm_df, n=8)
+        sc1, sc2 = st.columns(2)
+        with sc1:
+            st.markdown("**Top Steals (by edge %)**")
+            if not steals_df.empty:
+                s_disp = steals_df[["player_name", "team", "draft_price", "model_fv_scaled", "edge_pct"]].copy()
+                s_disp.columns = ["Player", "Team", "Paid ($)", "FV ($)", "Edge %"]
+                s_disp["Paid ($)"] = s_disp["Paid ($)"].apply(lambda v: f"${v:,.0f}")
+                s_disp["FV ($)"]   = s_disp["FV ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+                s_disp["Edge %"]   = s_disp["Edge %"].apply(lambda v: f"{v:.1f}%")
+                st.dataframe(s_disp, hide_index=True, use_container_width=True)
+            else:
+                st.info("No steals found (need draft prices & model FVs).")
+        with sc2:
+            st.markdown("**Top Overpays (by edge %)**")
+            if not overpays_df.empty:
+                o_disp = overpays_df[["player_name", "team", "draft_price", "model_fv_scaled", "edge_pct"]].copy()
+                o_disp.columns = ["Player", "Team", "Paid ($)", "FV ($)", "Edge %"]
+                o_disp["Paid ($)"] = o_disp["Paid ($)"].apply(lambda v: f"${v:,.0f}")
+                o_disp["FV ($)"]   = o_disp["FV ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+                o_disp["Edge %"]   = o_disp["Edge %"].apply(lambda v: f"{v:.1f}%")
+                st.dataframe(o_disp, hide_index=True, use_container_width=True)
+            else:
+                st.info("No overpays found.")
+
+    # D2 — MVP / LVP
+    with st.expander("🏅 MVP & LVP (Most / Least Valuable Picks)", expanded=False):
+        non_field = pm_df[~pm_df["is_field"] & pm_df["draft_price"].notna() & pm_df["edge_pct"].notna()]
+        if not non_field.empty:
+            mvp_row = non_field.loc[non_field["edge_pct"].idxmax()]
+            lvp_row = non_field.loc[non_field["edge_pct"].idxmin()]
+            m1, m2 = st.columns(2)
+            with m1:
+                st.success(
+                    f"**🏅 MVP (Best Value):** {mvp_row['player_name']}  \n"
+                    f"Team {mvp_row['team']} · Paid ${mvp_row['draft_price']:,.0f} · "
+                    f"FV ${mvp_row['model_fv_scaled']:,.0f} · "
+                    f"Edge **{mvp_row['edge_pct']:.1f}%**"
+                )
+            with m2:
+                st.error(
+                    f"**💀 LVP (Worst Value):** {lvp_row['player_name']}  \n"
+                    f"Team {lvp_row['team']} · Paid ${lvp_row['draft_price']:,.0f} · "
+                    f"FV ${lvp_row['model_fv_scaled']:,.0f} · "
+                    f"Edge **{lvp_row['edge_pct']:.1f}%**"
+                )
+        else:
+            st.info("Need draft + model data to compute MVP/LVP.")
+
+    # D3 — Pain Index (good process, bad outcome)
+    with st.expander("😤 Pain Index — Good Process, Bad Outcome", expanded=False):
+        if has_results:
+            pain_df = get_pain_index(pm_df)
+            if not pain_df.empty:
+                st.markdown("Model said BUY but player lost money:")
+                p_disp = pain_df[["player_name", "team", "draft_price", "model_rec", "finish_pos", "profit"]].copy()
+                p_disp.columns = ["Player", "Team", "Paid ($)", "Model Said", "Finish", "Profit ($)"]
+                p_disp["Paid ($)"] = p_disp["Paid ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+                p_disp["Profit ($)"] = p_disp["Profit ($)"].apply(
+                    lambda v: f"(${abs(v):,.0f})" if pd.notna(v) else "–")
+                p_disp["Finish"] = p_disp["Finish"].apply(lambda v: f"T{int(v)}" if pd.notna(v) else "–")
+                st.dataframe(p_disp, hide_index=True, use_container_width=True)
+            else:
+                st.success("No pain — all model-liked picks were profitable! 🎉")
+        else:
+            st.info("Enter results to see Pain Index.")
+
+    # D4 — Clown Market (50%+ overpay)
+    with st.expander("🤡 Clown Market — Paid 50%+ Above FV", expanded=False):
+        clown_df = get_clown_market(pm_df)
+        if not clown_df.empty:
+            c_disp = clown_df[["player_name", "team", "draft_price", "model_fv_scaled", "overpay_ratio"]].copy()
+            c_disp.columns = ["Player", "Team", "Paid ($)", "FV ($)", "Overpay ×"]
+            c_disp["Paid ($)"]    = c_disp["Paid ($)"].apply(lambda v: f"${v:,.0f}")
+            c_disp["FV ($)"]      = c_disp["FV ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+            c_disp["Overpay ×"]   = c_disp["Overpay ×"].apply(lambda v: f"{v:.2f}×")
+            st.dataframe(c_disp, hide_index=True, use_container_width=True)
+            st.caption(f"🤡 {len(clown_df)} players bought at 50%+ above model fair value")
+        else:
+            st.success("No clown bids — everyone stayed disciplined!")
+
+    # D5 — Model Report Card
+    with st.expander("📝 Model Report Card", expanded=False):
+        rc = get_model_report_card(pm_df)
+        st.info(rc["accuracy_note"])
+
+        rc_c1, rc_c2 = st.columns(2)
+        with rc_c1:
+            st.markdown("**✅ Best Calls (liked + steal)**")
+            if not rc["best_calls"].empty:
+                bc = rc["best_calls"][["player_name", "team", "edge_pct", "draft_price"]].copy()
+                bc.columns = ["Player", "Team", "Edge %", "Paid ($)"]
+                bc["Edge %"]   = bc["Edge %"].apply(lambda v: f"{v:.1f}%" if pd.notna(v) else "–")
+                bc["Paid ($)"] = bc["Paid ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+                st.dataframe(bc, hide_index=True, use_container_width=True)
+            else:
+                st.write("No standout picks found.")
+        with rc_c2:
+            st.markdown("**⚠️ Missed Calls (PASS but FV or below)**")
+            if not rc["missed_calls"].empty:
+                mc = rc["missed_calls"][["player_name", "team", "model_rec", "draft_price", "model_fv_scaled"]].copy()
+                mc.columns = ["Player", "Team", "Model Said", "Paid ($)", "FV ($)"]
+                mc["Paid ($)"] = mc["Paid ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+                mc["FV ($)"]   = mc["FV ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+                st.dataframe(mc, hide_index=True, use_container_width=True)
+            else:
+                st.write("No missed calls found.")
+
+    # D6 — Redraft
+    with st.expander("🔄 Redraft — Who Would You Take First?", expanded=False):
+        redraft = pm_df[~pm_df["is_field"] & pm_df["model_fv_scaled"].notna()].copy()
+        redraft = redraft.sort_values("model_fv_scaled", ascending=False).head(15)
+        r_disp = redraft[["player_name", "team", "draft_price", "model_fv_scaled", "steal_tag"]].copy()
+        r_disp.columns = ["Player", "Actual Buyer", "Paid ($)", "Model FV ($)", "Value Tag"]
+        r_disp["Paid ($)"]       = r_disp["Paid ($)"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+        r_disp["Model FV ($)"]   = r_disp["Model FV ($)"].apply(lambda v: f"${v:,.0f}")
+        st.markdown("Top 15 by model FV — who *should* have been the most coveted picks:")
+        st.dataframe(r_disp, hide_index=True, use_container_width=True)
+
+    # D7 — What-Ifs
+    with st.expander("🤔 What-Ifs", expanded=False):
+        st.markdown("**What if you had bought the Field lot instead of your most expensive player?**")
+        chad_max = chad_picks.loc[chad_picks["draft_price"].idxmax()] if not chad_picks.empty else None
+        if chad_max is not None:
+            field_row = pm_df[pm_df["is_field"]].iloc[0] if pm_df["is_field"].any() else None
+            st.markdown(
+                f"You paid **${chad_max['draft_price']:,.0f}** for **{chad_max['player_name']}**. "
+                f"The Field lot went for **${PM_FIELD_LOT:,.0f}** (29 players)."
+            )
+            if field_row is not None and has_results:
+                field_payout = float(field_row["total_payout"])
+                st.markdown(
+                    f"Field lot total payout: **${field_payout:,.0f}** "
+                    f"({'profit' if field_payout > PM_FIELD_LOT else 'loss'}: "
+                    f"{'+'if field_payout > PM_FIELD_LOT else ''}"
+                    f"${field_payout - PM_FIELD_LOT:,.0f})"
+                )
+
+        st.markdown("**What if every team had bid exactly at model FV?**")
+        perfect_spent = pm_df[~pm_df["is_field"] & pm_df["model_fv_scaled"].notna()]["model_fv_scaled"].sum()
+        actual_spent  = pm_df[~pm_df["is_field"] & pm_df["draft_price"].notna()]["draft_price"].sum()
+        st.markdown(
+            f"Total actual spend: **${actual_spent:,.0f}** · "
+            f"Total at-FV spend would be: **${perfect_spent:,.0f}** · "
+            f"Difference: **${actual_spent - perfect_spent:+,.0f}** (market premium vs model)"
+        )
+
+    # D8 — Luck vs Skill note
+    with st.expander("🎲 Luck vs Skill", expanded=False):
+        luck_picks  = pm_df[~pm_df["is_field"] & (pm_df["steal_tag"] == "🟢 Steal")].shape[0]
+        clown_count = get_clown_market(pm_df).shape[0]
+        st.markdown(f"""
+**Skill indicators** (process-based, independent of outcomes):
+- 🟢 Steals (paid < 80% of FV): **{luck_picks}** players
+- 🤡 Clown bids (paid > 150% of FV): **{clown_count}** players
+
+**Luck indicator** (outcome-based):
+- Results vs expectations only meaningful once all results are entered.
+
+> *"The goal isn't to win — it's to make +EV bids. Luck handles the rest."*
+""")
+
+    # D9 — Field team spotlight
+    with st.expander("🌾 Field Lot Spotlight — 29 Players, $175", expanded=False):
+        field_players = pm_df[pm_df["is_field"]].copy()
+        fp_disp = field_players[["player_name", "model_fv_scaled", "is_amateur"]].copy()
+        fp_disp["Model FV ($)"] = fp_disp["model_fv_scaled"].apply(lambda v: f"${v:,.0f}" if pd.notna(v) else "–")
+        fp_disp["Amateur?"]     = fp_disp["is_amateur"].map({True: "✅", False: ""})
+        fp_disp = fp_disp[["player_name", "Model FV ($)", "Amateur?"]].rename(columns={"player_name": "Player"})
+        field_fv_total = float(field_players["model_fv_scaled"].sum(skipna=True))
+        st.markdown(
+            f"29 players bought as a lot for **${PM_FIELD_LOT:,.0f}**.  \n"
+            f"Combined model FV: **${field_fv_total:,.0f}** "
+            f"({'steal' if PM_FIELD_LOT < field_fv_total else 'overpay'} by "
+            f"${abs(field_fv_total - PM_FIELD_LOT):,.0f})"
+        )
+        if has_results:
+            field_row = pm_df[pm_df["is_field"]].iloc[0] if pm_df["is_field"].any() else None
+            if field_row is not None:
+                fp = float(field_row["total_payout"])
+                st.metric("Field Team Payout", f"${fp:,.0f}", delta=f"${fp - PM_FIELD_LOT:+,.0f}")
+        st.dataframe(fp_disp, hide_index=True, use_container_width=True)
+
+    # D10 — Budget efficiency
+    with st.expander("💰 Budget Efficiency by Team", expanded=False):
+        st.markdown("How much of each team's spend went toward model-liked players (STRONG BUY or BUY)?")
+        eff_rows = []
+        for team_name, tdf in pm_df[~pm_df["is_field"] & pm_df["draft_price"].notna()].groupby("team"):
+            total_s = float(tdf["draft_price"].sum())
+            liked_s = float(tdf[tdf["model_rec"].isin({"STRONG BUY", "BUY"})]["draft_price"].sum())
+            eff_rows.append({
+                "Team": team_name,
+                "Total Spent ($)": f"${total_s:,.0f}",
+                "Liked Spend ($)": f"${liked_s:,.0f}",
+                "Liked %": f"{liked_s / total_s * 100:.0f}%" if total_s > 0 else "–",
+            })
+        eff_df = pd.DataFrame(eff_rows).sort_values("Team")
+        st.dataframe(eff_df, hide_index=True, use_container_width=True)
+
+    st.divider()
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # E — VISUALS
+    # ══════════════════════════════════════════════════════════════════════════
+    st.subheader("E · Visuals")
+
+    try:
+        import altair as alt
+
+        # E1 — Spend vs FV scatter
+        scatter_data = pm_df[
+            ~pm_df["is_field"]
+            & pm_df["draft_price"].notna()
+            & pm_df["model_fv_scaled"].notna()
+        ].copy()
+        scatter_data["is_chad"] = scatter_data["team"] == "Chad"
+        scatter_data["color_key"] = scatter_data["steal_tag"]
+
+        if not scatter_data.empty:
+            st.markdown("#### Draft Price vs Model FV")
+            max_val = max(scatter_data["draft_price"].max(), scatter_data["model_fv_scaled"].max()) * 1.05
+
+            line_df = pd.DataFrame({"x": [0, max_val], "y": [0, max_val]})
+            fair_line = alt.Chart(line_df).mark_line(
+                color="#888", strokeDash=[4, 4], strokeWidth=1
+            ).encode(
+                x=alt.X("x:Q", title="Draft Price ($)"),
+                y=alt.Y("y:Q", title="Model FV ($)"),
+            )
+
+            color_scale = alt.Scale(
+                domain=["🟢 Steal", "🟡 Fair", "🔴 Overpay"],
+                range=["#2e7d2e", "#f0c040", "#c0392b"],
+            )
+            scatter = alt.Chart(scatter_data).mark_circle(size=80, opacity=0.8).encode(
+                x=alt.X("draft_price:Q", title="Draft Price ($)"),
+                y=alt.Y("model_fv_scaled:Q", title="Model FV ($)"),
+                color=alt.Color("color_key:N", scale=color_scale, title="Value Tag"),
+                shape=alt.Shape("is_chad:N",
+                                scale=alt.Scale(domain=[True, False], range=["diamond", "circle"]),
+                                title="Team Chad?"),
+                tooltip=[
+                    alt.Tooltip("player_name:N", title="Player"),
+                    alt.Tooltip("team:N", title="Team"),
+                    alt.Tooltip("draft_price:Q", title="Paid ($)", format=",.0f"),
+                    alt.Tooltip("model_fv_scaled:Q", title="Model FV ($)", format=",.0f"),
+                    alt.Tooltip("edge_pct:Q", title="Edge %", format=".1f"),
+                    alt.Tooltip("steal_tag:N", title="Tag"),
+                ],
+            )
+            st.altair_chart((fair_line + scatter).properties(height=420), use_container_width=True)
+            st.caption("⬦ = Team Chad picks  |  dashed line = fair value (price = FV)")
+
+        # E2 — Team spend bar chart
+        st.markdown("#### Team Spend Breakdown")
+        spend_data = (
+            pm_df[~pm_df["is_field"] & pm_df["draft_price"].notna()]
+            .groupby("team")["draft_price"].sum()
+            .reset_index()
+            .rename(columns={"team": "Team", "draft_price": "Total Spent ($)"})
+            .sort_values("Total Spent ($)", ascending=False)
+        )
+        spend_data["is_chad"] = spend_data["Team"] == "Chad"
+        bar = alt.Chart(spend_data).mark_bar().encode(
+            x=alt.X("Team:N", sort="-y"),
+            y=alt.Y("Total Spent ($):Q"),
+            color=alt.condition(
+                alt.datum["is_chad"],
+                alt.value("#f0c040"),
+                alt.value("#4a7ec5"),
+            ),
+            tooltip=["Team:N", alt.Tooltip("Total Spent ($):Q", format=",.0f")],
+        ).properties(height=320)
+        st.altair_chart(bar, use_container_width=True)
+        st.caption("🟡 = Team Chad")
+
+        # E3 — Edge distribution (non-field players with known FV)
+        st.markdown("#### Model Edge Distribution (Paid vs FV)")
+        edge_data = pm_df[
+            ~pm_df["is_field"]
+            & pm_df["edge_pct"].notna()
+        ].copy()
+        if not edge_data.empty:
+            hist = alt.Chart(edge_data).mark_bar(opacity=0.8, binSpacing=2).encode(
+                x=alt.X("edge_pct:Q", bin=alt.Bin(maxbins=30), title="Edge % (positive = steal)"),
+                y=alt.Y("count():Q", title="Players"),
+                color=alt.condition(
+                    alt.datum.edge_pct > 0,
+                    alt.value("#2e7d2e"),
+                    alt.value("#c0392b"),
+                ),
+                tooltip=[alt.Tooltip("edge_pct:Q", title="Edge %", format=".1f")],
+            ).properties(height=280)
+            rule = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(
+                color="white", strokeDash=[4, 4], strokeWidth=1
+            ).encode(x="x:Q")
+            st.altair_chart((hist + rule), use_container_width=True)
+            st.caption("Green bars = steals (positive edge) · Red bars = overpays")
+
+    except ImportError:
+        st.info("Install altair (`pip install altair`) to see charts.")
+
+    st.divider()
+    st.caption("🏆 Post-Mortem · 2026 Masters Calcutta · Pot: $7,045 · Version 1.0")
