@@ -1,0 +1,92 @@
+player_name,player_name_raw,team,draft_price,odds_x1,is_field,is_amateur
+Ludvig Aberg,Ludvig Aberg,Mike,275.0,18,False,False
+Daniel Berger,Daniel Berger,Jake,15.0,110,False,False
+Akshay Bhatia,Akshay Bhatia,Mike,100.0,66,False,False
+Keegan Bradley,Keegan Bradley,Field,,140,True,False
+Michael Brennan,Michael Brennan,Field,,430,True,False
+Jacob Bridgeman,Jacob Bridgeman,Chad,50.0,94,False,False
+Sam Burns,Sam Burns,Chad,50.0,72,False,False
+Angel Cabrera,Angel Cabrera,Chad,15.0,4500,False,False
+Brian Campbell,Brian Campbell,Field,,2500,True,False
+Patrick Cantlay,Patrick Cantlay,Connor,75.0,57,False,False
+Wyndham Clark,Wyndham Clark,Jason,15.0,225,False,False
+Corey Conners,Corey Conners,Chad,35.0,82,False,False
+Fred Couples,Fred Couples,Field,,5000,True,False
+Jason Day,Jason Day,Jason,35.0,69,False,False
+Bryson DeChambeau,Bryson DeChambeau,Twins,330.0,11,False,False
+Nicolas Echavarria,Nicolas Echavarria,Field,,310,True,False
+Harris English,Harris English,Connor,45.0,105,False,False
+Ethan Fang,Ethan Fang (A),Connor,60.0,2500,False,True
+Matt Fitzpatrick,Matt Fitzpatrick,Rex,275.0,26,False,False
+Tommy Fleetwood,Tommy Fleetwood,Chad,250.0,25,False,False
+Ryan Fox,Ryan Fox,Field,,225,True,False
+Sergio Garcia,Sergio Garcia,Field,,225,True,False
+Ryan Gerard,Ryan Gerard,Jason,15.0,170,False,False
+Chris Gotterup,Chris Gotterup,Connor,150.0,43,False,False
+Max Greyserman,Max Greyserman,Field,,230,True,False
+Ben Griffin,Ben Griffin,Jason,35.0,110,False,False
+Harry Hall,Harry Hall,Field,,160,True,False
+Brian Harman,Brian Harman,Campbell,15.0,200,False,False
+Tyrrell Hatton,Tyrrell Hatton,Twins,95.0,69,False,False
+Russell Henley,Russell Henley,Connor,100.0,42,False,False
+Jackson Herrington,Jackson Herrington (A),Connor,25.0,4500,False,True
+Nicolai Hojgaard,Nicolai Hojgaard,Chad,65.0,84,False,False
+Rasmus Hojgaard,Rasmus Hojgaard,Jason,25.0,130,False,False
+Brandon Holtz,Brandon Holtz (A),Rex,45.0,5000,False,True
+Max Homa,Max Homa,Chad,35.0,115,False,False
+Viktor Hovland,Viktor Hovland,Jason,60.0,46,False,False
+Mason Howell,Mason Howell (A),Connor,65.0,4500,False,True
+Sungjae Im,Sungjae Im,Jake,25.0,120,False,False
+Casey Jarvis,Casey Jarvis,Field,,250,True,False
+Dustin Johnson,Dustin Johnson,Jared,15.0,240,False,False
+Zach Johnson,Zach Johnson,Field,,600,True,False
+Naoyuki Kataoka,Naoyuki Kataoka,Mike,5.0,4500,False,False
+John Keefer,John Keefer,Twins,15.0,340,False,False
+Michael Kim,Michael Kim,Jason,20.0,350,False,False
+Si Woo Kim,Si Woo Kim,Jake,120.0,47,False,False
+Kurt Kitayama,Kurt Kitayama,Rex,30.0,88,False,False
+Jake Knapp,Jake Knapp,Rex,75.0,69,False,False
+Brooks Koepka,Brooks Koepka,Dooley,85.0,38,False,False
+Fifa Laopakdee,Fifa Laopakdee (A),Jake,60.0,4000,False,True
+Min Woo Lee,Min Woo Lee,Mike,120.0,54,False,False
+Hao-Tong Li,Hao-Tong Li,Field,,280,True,False
+Shane Lowry,Shane Lowry,Jared,70.0,70,False,False
+Robert MacIntyre,Robert MacIntyre,Connor,190.0,40,False,False
+Hideki Matsuyama,Hideki Matsuyama,Connor,170.0,39,False,False
+Matthew McCarty,Matthew McCarty,Field,,100,True,False
+Rory McIlroy,Rory McIlroy,Chad,250.0,10,False,False
+Tom McKibbin,Tom McKibbin,Field,,280,True,False
+Maverick McNealy,Maverick McNealy,Connor,55.0,98,False,False
+Collin Morikawa,Collin Morikawa,Campbell,85.0,31,False,False
+Rasmus Neergaard-Petersen,Rasmus Neergaard-Petersen,Field,,325,True,False
+Alexander Noren,Alexander Noren,Campbell,20.0,165,False,False
+Andrew Novak,Andrew Novak,Field,,400,True,False
+Jose Maria Olazabal,Jose Maria Olazabal,Field,,5000,True,False
+Carlos Ortiz,Carlos Ortiz,Field,,260,True,False
+Marco Penge,Marco Penge,Twins,15.0,160,False,False
+Aldrich Potgieter,Aldrich Potgieter,Field,,410,True,False
+Mateo Pulcini,Mateo Pulcini (A),Chad,20.0,4500,False,True
+Jon Rahm,Jon Rahm,Chad,425.0,9,False,False
+Aaron Rai,Aaron Rai,Field,,195,True,False
+Patrick Reed,Patrick Reed,Connor,225.0,45,False,False
+Kristoffer Reitan,Kristoffer Reitan,Field,,310,True,False
+Davis Riley,Davis Riley,Field,,600,True,False
+Justin Rose,Justin Rose,Connor,225.0,36,False,False
+Xander Schauffele,Xander Schauffele,Twins,350.0,19,False,False
+Scottie Scheffler,Scottie Scheffler,Mike,600.0,4,False,False
+Charl Schwartzel,Charl Schwartzel,Field,,600,True,False
+Adam Scott,Adam Scott,Jared,50.0,62,False,False
+Vijay Singh,Vijay Singh,Field,,4500,True,False
+Cameron Smith,Cameron Smith,Jason,25.0,100,False,False
+J.J. Spaun,J.J. Spaun,Jason,110.0,88,False,False
+Jordan Spieth,Jordan Spieth,Rex,225.0,38,False,False
+Sam Stevens,Sam Stevens,Field,,210,True,False
+Sepp Straka,Sepp Straka,Connor,75.0,67,False,False
+Nick Taylor,Nick Taylor,Field,,195,True,False
+Justin Thomas,Justin Thomas,Dooley,195.0,55,False,False
+Sami Valimaki,Sami Valimaki,Field,,525,True,False
+Bubba Watson,Bubba Watson,Field,,600,True,False
+Mike Weir,Mike Weir,Twins,15.0,5000,False,False
+Danny Willett,Danny Willett,Field,,2500,True,False
+Gary Woodland,Gary Woodland,Jason,75.0,110,False,False
+Cameron Young,Cameron Young,Mike,475.0,24,False,False

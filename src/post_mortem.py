@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 
 # ── Paths ────────────────────────────────────────────────────────────────────
-ROOT = Path(__file__).resolve().parent.parent
-EXCEL_PATH   = ROOT / "Masters Calcutta 2026 PostDraft V2.xlsx"
+ROOT         = Path(__file__).resolve().parent.parent
+DRAFT_PATH   = ROOT / "data" / "draft_2026.csv"   # pre-baked from Excel; tracked in git
 MODEL_PATH   = ROOT / "data" / "pricing_2026.json"
 RESULTS_PATH = ROOT / "data" / "results_2026.csv"
 
@@ -53,38 +53,22 @@ def _rec_to_opinion(rec: str) -> str:
 
 def load_draft_data() -> pd.DataFrame:
     """
-    Parse the PostDraft Excel workbook.
-    Returns one row per player (91 rows) with cleaned columns.
+    Load the pre-baked draft CSV (data/draft_2026.csv).
+    This file is generated once from the Excel workbook and committed to the repo,
+    so it is always present in the Railway container.
     """
-    df_raw = pd.read_excel(
-        EXCEL_PATH,
-        sheet_name="Calcutta",
-        header=0,
-        usecols=[1, 2, 3, 4],
+    df = pd.read_csv(DRAFT_PATH)
+    # Coerce types that CSV roundtrip may loosen
+    df["draft_price"] = pd.to_numeric(df["draft_price"], errors="coerce")
+    df["odds_x1"]     = pd.to_numeric(df["odds_x1"],     errors="coerce")
+    df["is_field"]    = df["is_field"].map(
+        lambda v: True if str(v).strip().lower() in ("true", "1") else False
     )
-    df_raw.columns = ["player_name_raw", "odds_x1", "team", "draft_price"]
-
-    # Drop the final empty / summary rows
-    df_raw = df_raw[df_raw["player_name_raw"].notna()].copy()
-    df_raw = df_raw[df_raw["team"].notna()].copy()
-    df_raw = df_raw.reset_index(drop=True)
-
-    # Derived columns
-    df_raw["player_name_raw"] = df_raw["player_name_raw"].str.strip()
-    df_raw["is_amateur"] = df_raw["player_name_raw"].str.contains(r"\(A\)", regex=True)
-    df_raw["player_name"]  = df_raw["player_name_raw"].str.replace(r"\s*\(A\)", "", regex=True).str.strip()
-    df_raw["team"]         = df_raw["team"].str.strip()
-    df_raw["is_field"]     = df_raw["team"] == "Field"
-    df_raw["odds_x1"]      = pd.to_numeric(df_raw["odds_x1"], errors="coerce")
-
-    # Field players: draft_price is NaN except for the lot anchor row
-    # Per spec, keep draft_price as-is (NaN for most Field rows; $175 at the anchor)
-    # but normalise: field players should all have NaN draft_price in analysis
-    df_raw.loc[df_raw["is_field"], "draft_price"] = np.nan
-    df_raw["draft_price"] = pd.to_numeric(df_raw["draft_price"], errors="coerce")
-
-    return df_raw[["player_name", "player_name_raw", "team", "draft_price",
-                   "odds_x1", "is_field", "is_amateur"]].copy()
+    df["is_amateur"]  = df["is_amateur"].map(
+        lambda v: True if str(v).strip().lower() in ("true", "1") else False
+    )
+    return df[["player_name", "player_name_raw", "team", "draft_price",
+               "odds_x1", "is_field", "is_amateur"]].copy()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
